@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shopme_app/screens/auth/register_screen.dart';
 import '../../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -172,10 +173,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         const Text('ยังไม่มีบัญชีใช่ไหม?'),
                         TextButton(
                           onPressed: () {
-
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const RegisterScreen()),
+                            );
                           },
                            child: const Text('สมัครสมาชิกเลย'),
-                        )
+                        ),
                       ],
                     )
                 ],
