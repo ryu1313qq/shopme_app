@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shopme_app/screens/auth/register_screen.dart';
+import 'package:shopme_app/screens/home/home_screen.dart';
 import '../../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -41,7 +42,13 @@ class _LoginScreenState extends State<LoginScreen> {
         _emailController.text.trim(),
         _passwordController.text.trim(),
       );
-      //
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const HomeScreen()),
+          (route) => false,
+        );
+      }
     }
     catch (e) {
       setState(() => _errorMessage = e.toString());
