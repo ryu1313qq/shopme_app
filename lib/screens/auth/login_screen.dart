@@ -117,6 +117,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       width: 150,
                       height: 150,
                       decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(0.15),
                       ),
                       child: Image.asset(
                         'assets/images/logo.png',
