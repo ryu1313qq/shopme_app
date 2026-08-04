@@ -17,9 +17,31 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _isLoading = false;
   String? _errorMessage;
+  bool _obscurePassword = true;
+  bool _isFormFilled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // ผูก Listener ไว้กับทั้ง 2 ช่อง ให้คอยเช็คทุกครั้งที่พิมพ์
+    _emailController.addListener(_checkFormFilled);
+    _passwordController.addListener(_checkFormFilled);
+  }
+
+  // ฟังก์ชันเช็คว่ากรอกครบทั้ง 2 ช่องหรือยัง
+  void _checkFormFilled() {
+    final filled = _emailController.text.trim().isNotEmpty &&
+        _passwordController.text.trim().isNotEmpty;
+    // อัพเดตค่าเฉพาะตอนที่ค่าเปลี่ยนจริงๆ (กันการ rebuild ซ้ำซ้อนโดยไม่จำเป็น)
+    if (filled != _isFormFilled) {
+      setState(() => _isFormFilled = filled);
+    }
+  }
 
   @override
   void dispose() {
+    _emailController.removeListener(_checkFormFilled); // เพิ่มบรรทัดนี้
+    _passwordController.removeListener(_checkFormFilled); // เพิ่มบรรทัดนี้
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -69,9 +91,9 @@ class _LoginScreenState extends State<LoginScreen> {
               width: double.infinity,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                 begin: Alignment.topLeft,
-                 end: Alignment.bottomRight,
-                 colors: [Colors.teal, Colors.greenAccent],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF00C896), Color(0xFF6EEBB8)],
                 ),
                 borderRadius: BorderRadius.only(
                   bottomLeft: Radius.circular(40),
@@ -91,7 +113,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
 
                     const SizedBox(height: 30),
-                    const Icon(Icons.shopping_bag, size: 100, color: Colors.white),
+                    Container(
+                      width: 150,
+                      height: 150,
+                      decoration: BoxDecoration(
+                      ),
+                      child: Image.asset(
+                        'assets/images/logo.png',
+                        fit: BoxFit.contain,
+                      ),
+                    ),
                   ],
                 )
               ),
@@ -116,11 +147,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
-                      hintText: 'อีเมล',
-                      prefixIcon: const Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      )
+                      hintText: 'เบอร์โทรศัพท์/อีเมล',
+                      prefixIcon: const Icon(Icons.person_outline, color: Colors.grey),
+                      // เส้นใต้ปกติ (ตอนยังไม่กด) สีเทาจางๆ
+                      enabledBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: Colors.grey, width: 1),
+                      ),
+                      // เส้นใต้ตอน focus (กดเข้าไปกรอก) เปลี่ยนเป็นสีเขียวเข้ม
+                      focusedBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: Color(0xFF00C896), width: 2),
+                      ),
                     ),
                   ),
 
@@ -128,12 +164,28 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   TextField(
                     controller: _passwordController,
-                    obscureText: true,
+                    obscureText: _obscurePassword, // ใช้ตัวแปรแทนการเขียน true ตรงๆ
                     decoration: InputDecoration(
                       hintText: 'รหัสผ่าน',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(
-                      borderRadius:  BorderRadius.circular(12),
+                      prefixIcon: const Icon(Icons.lock_outline, color: Colors.grey),
+                      // ปุ่มไอคอนรูปตา ฝั่งขวาของช่อง
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          color: Colors.grey,
+                        ),
+                        onPressed: () {
+                          // สลับค่า true<->false ทุกครั้งที่กด แล้วสั่งวาดหน้าจอใหม่
+                          setState(() {
+                            _obscurePassword = !_obscurePassword;
+                          });
+                        },
+                      ),
+                      enabledBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: Colors.grey, width: 1),
+                      ),
+                      focusedBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: Color(0xFF00C896), width: 2),
                       ),
                     ),
                   ),
@@ -153,13 +205,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
 
                   ElevatedButton(
-                    onPressed: _isLoading ? null : _handleLogin,
-                     style: ElevatedButton.styleFrom(
+                    // กดปุ่มได้ก็ต่อเมื่อ กรอกครบ และ ไม่ได้กำลังโหลดอยู่
+                    onPressed: (_isFormFilled && !_isLoading) ? _handleLogin : null,
+                    style: ElevatedButton.styleFrom(
+                      // สลับสีตามสถานะกรอกข้อมูลครบไหม
+                      backgroundColor: _isFormFilled ? const Color(0xFF00C896) : Colors.grey[300],
+                      foregroundColor: _isFormFilled ? Colors.white : Colors.grey[600],
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(5),
                       ),
-                     ),
+                    ),
 
                      child: _isLoading
                       ? const SizedBox(
