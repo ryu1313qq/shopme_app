@@ -4,36 +4,192 @@ import '../../services/product_service.dart'; // เพิ่ม import ตั�
 import '../../models/product_model.dart'; // เพิ่ม import model
 import '../auth/login_screen.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  class HomeScreen extends StatefulWidget {
+    const HomeScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    final AuthService authService = AuthService();
-    final ProductService productService = ProductService(); // สร้างตัวแปรเรียกใช้
+    @override
+    State<HomeScreen> createState() => _HomeScreenState();
+  }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('ShopMe - Home'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              await authService.logout();
-              if (context.mounted) {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const LoginScreen()),
-                  (route) => false,
-                );
-              }
-            },
+  class _HomeScreenState extends State<HomeScreen> {
+    final AuthService _authService = AuthService();
+    final ProductService _productService = ProductService();
+
+    // ตัวควบคุมการเลื่อนของเมนูไอคอน (ผูกกับ ListView)
+    final ScrollController _menuScrollController = ScrollController();
+    double _scrollFraction = 0.0; // ตำแหน่งเลื่อนปัจจุบัน (0.0 = สุดซ้าย, 1.0 = สุดขวา)
+
+    late final Stream<List<Product>> _productsStream;
+
+    @override
+    void initState() {
+      super.initState();
+
+      _productsStream = _productService.getProducts(); // เริ่มฟังข้อมูลสินค้าเมื่อหน้าเปิด
+      // ทุกครั้งที่เลื่อน ให้คำนวณตำแหน่งเป็นเปอร์เซ็นต์ใหม่
+      _menuScrollController.addListener(() {
+        final maxScroll = _menuScrollController.position.maxScrollExtent;
+        if (maxScroll > 0) {
+          setState(() {
+            _scrollFraction = _menuScrollController.offset / maxScroll;
+          });
+        }
+      });
+    }
+
+    @override
+    void dispose() {
+      _menuScrollController.dispose(); // คืนหน่วยความจำเมื่อปิดหน้า
+      super.dispose();
+    }
+
+    @override
+    Widget build(BuildContext context) {
+  return Scaffold(
+  backgroundColor: Colors.white,
+  body: SafeArea(
+    child: Column(
+      children: [
+        // ส่วนหัว: ช่องค้นหา + ไอคอนวงกลม
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              // ช่องค้นหาทรงแคปซูล (ขยายเต็มพื้นที่ที่เหลือ)
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[200],
+                    borderRadius: BorderRadius.circular(30), // โค้งมนเป็นแคปซูล
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search, color: Colors.grey[500]),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          decoration: InputDecoration(
+                            hintText: 'ค้นหาสินค้า',
+                            hintStyle: TextStyle(color: Colors.grey[500]),
+                            border: InputBorder.none, // ไม่มีเส้นขอบ TextField เอง
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(width: 12),
+              // ไอคอนวงกลม (แชท) - ยังไม่ผูก logic จริง
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.grey[200],
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                  color: Colors.grey[700],
+                  onPressed: () {
+                    // TODO: เชื่อมฟีเจอร์แชททีหลัง
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
 
-      body: StreamBuilder<List<Product>>(
-        stream: productService.getProducts(), // เปิดท่อรับข้อมูลจาก Firestore
+        // เมนูไอคอนกิจกรรมต่างๆ - Demo ก่อน รอเปลี่ยนเป็นไอคอนจริงทีหลัง
+          Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            color: Colors.grey[100],
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            children: [
+              // ใช้ ListView แนวนอน แทน Row - เลื่อนได้ถ้าเนื้อหาเกินจอ
+                SizedBox(
+                height: 90,
+                child: ListView(
+                  controller: _menuScrollController, // ผูก controller เข้ากับ ListView นี้
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: const [
+                    _MenuIconItem(icon: Icons.event_outlined, label: 'กิจกรรม'),
+                    SizedBox(width: 20),
+                    _MenuIconItem(icon: Icons.card_giftcard_outlined, label: 'คูปอง'),
+                    SizedBox(width: 20),
+                    _MenuIconItem(icon: Icons.local_shipping_outlined, label: 'ส่งฟรี'),
+                    SizedBox(width: 20),
+                    _MenuIconItem(icon: Icons.percent, label: 'ลดราคา'),
+                    SizedBox(width: 20),
+                    _MenuIconItem(icon: Icons.more_horiz, label: 'อื่นๆ'),
+                    SizedBox(width: 20),
+                    _MenuIconItem(icon: Icons.star_outline, label: 'แนะนำ'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Scrollbar แบบ Lazada - track เทาจาง + thumb เขียวไล่เฉดขยับตามตำแหน่งเลื่อน
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const double trackWidth = 60; // ความกว้างทั้งแถบ (track)
+                  const double thumbWidth = 24; // ความกว้างแท่งสี (thumb)
+                  // คำนวณตำแหน่งซ้ายของ thumb จาก scrollFraction (0.0-1.0)
+                  final double thumbLeft =
+                      _scrollFraction * (trackWidth - thumbWidth);
+
+                  return SizedBox(
+                    width: trackWidth,
+                    height: 4,
+                    child: Stack(
+                      children: [
+                        // Track พื้นหลัง (เทาจาง เต็มความกว้าง)
+                        Container(
+                          width: trackWidth,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.grey[300],
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        // Thumb (แท่งสีเขียวไล่เฉด) ขยับตามตำแหน่งเลื่อน
+                        Positioned(
+                          left: thumbLeft,
+                          child: Container(
+                            width: thumbWidth,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF00C896), Color(0xFF6EEBB8)],
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // ส่วนแสดงรายการสินค้า (ของเดิม ย้ายมาอยู่ใต้ช่องค้นหา
+
+        
+
+        // ส่วนแสดงรายการสินค้า (ของเดิม ย้ายมาอยู่ใต้ช่องค้นหา)
+        Expanded(
+        child: StreamBuilder<List<Product>>(
+        stream: _productsStream, // เปิดท่อรับข้อมูลจาก Firestore
         builder: (context, snapshot) {
           // กรณีที่ 1: กำลังโหลดข้อมูลอยู่
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -52,25 +208,29 @@ class HomeScreen extends StatelessWidget {
           }
 
           // กรณีที่ 4: มีข้อมูล แสดงผลเป็น Grid 2 คอลัมน์
-          return GridView.builder(
-            padding: const EdgeInsets.all(12),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2, // 2 คอลัมน์
-              childAspectRatio: 0.7,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-            ),
-            itemCount: products.length,
-            itemBuilder: (context, index) {
-              final product = products[index];
-              return _ProductCard(product: product); // ส่งไปวาดใน widget ย่อย
-            },
-          );
-        },
-      ),
-    );
-  }
-}
+                return GridView.builder(
+                padding: const EdgeInsets.all(12),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2, // 2 คอลัมน์
+                  childAspectRatio: 0.7,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: products.length,
+                itemBuilder: (context, index) {
+                  final product = products[index];
+                  return _ProductCard(product: product); // ส่งไปวาดใน widget ย่อย
+                },
+              );
+            }, // ปิด builder callback ของ StreamBuilder
+          ), // ปิด StreamBuilder(
+        ), // ปิด Expanded(
+          ], // ปิด children ของ Column
+        ), // ปิด Column(
+      ), // ปิด SafeArea(
+    ); // ปิด Scaffold(
+      }
+    }
 
 class _ProductCard extends StatelessWidget {
   final Product product;
@@ -112,6 +272,33 @@ class _ProductCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// widget ย่อย 1 ไอคอนเมนู (วงกลม + label ใต้ไอคอน)
+class _MenuIconItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _MenuIconItem({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          width: 64, // ขยายจาก 52 เป็น 64
+          height: 64,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: const Color(0xFF00C896), size: 28), // เพิ่ม size ไอคอน
+        ),
+        const SizedBox(height: 6),
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87)), // ขยายฟอนต์นิดหน่อย
+      ],
     );
   }
 }
