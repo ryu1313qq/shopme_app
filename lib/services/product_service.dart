@@ -14,4 +14,15 @@ class ProductService {
       }).toList();
     });
   }
+
+    Stream<List<Product>> getFlashSaleProducts() {
+    return _productsRef
+        .where('isFlashSale', isEqualTo: true) // กรองเฉพาะ isFlashSale = true
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs.map((doc) {
+        return Product.fromMap(doc.id, doc.data() as Map<String, dynamic>);
+      }).toList();
+    });
+  }
 }

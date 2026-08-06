@@ -20,12 +20,14 @@ import '../auth/login_screen.dart';
     double _scrollFraction = 0.0; // ตำแหน่งเลื่อนปัจจุบัน (0.0 = สุดซ้าย, 1.0 = สุดขวา)
 
     late final Stream<List<Product>> _productsStream;
+    late final Stream<List<Product>> _flashSaleStream; // เพิ่มตัวแปรสำหรับ Flash Sale
 
     @override
     void initState() {
       super.initState();
 
       _productsStream = _productService.getProducts(); // เริ่มฟังข้อมูลสินค้าเมื่อหน้าเปิด
+      _flashSaleStream = _productService.getFlashSaleProducts(); // เริ่มฟังข้อมูล Flash Sale เมื่อหน้าเปิด
       // ทุกครั้งที่เลื่อน ให้คำนวณตำแหน่งเป็นเปอร์เซ็นต์ใหม่
       _menuScrollController.addListener(() {
         final maxScroll = _menuScrollController.position.maxScrollExtent;
@@ -182,10 +184,74 @@ import '../auth/login_screen.dart';
         ),
         const SizedBox(height: 12),
 
-        // ส่วนแสดงรายการสินค้า (ของเดิม ย้ายมาอยู่ใต้ช่องค้นหา
+        // ส่วน ShopmeFlash Sale
+        StreamBuilder<List<Product>>(
+          stream: _flashSaleStream,
+          builder: (context, snapshot) {
+            final flashSaleProducts = snapshot.data ?? [];
+
+            // ถ้ายังไม่มีสินค้า Flash Sale เลย ไม่ต้องแสดงส่วนนี้เลย
+            if (flashSaleProducts.isEmpty) {
+              return const SizedBox.shrink();
+            }
+
+              return Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                // หัวข้อ + ปุ่ม More
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'ShopmeFlash Sale',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          // TODO: เปิดหน้าดูสินค้า Flash Sale ทั้งหมด ทำในอนาคต
+                        },
+                        child: Row(
+                          children: const [
+                            Text('More', style: TextStyle(color: Colors.grey)),
+                            Icon(Icons.chevron_right, size: 16, color: Colors.grey),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // การ์ดสินค้า Flash Sale เลื่อนแนวนอน
+                SizedBox(
+                  height: 210, // กำหนดความสูงให้พอดีกับการ์ด
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: flashSaleProducts.length,
+                    itemBuilder: (context, index) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: _FlashSaleCard(product: flashSaleProducts[index]),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              ),
+            );
+          },
+        ),
 
         
-
         // ส่วนแสดงรายการสินค้า (ของเดิม ย้ายมาอยู่ใต้ช่องค้นหา)
         Expanded(
         child: StreamBuilder<List<Product>>(
@@ -299,6 +365,66 @@ class _MenuIconItem extends StatelessWidget {
         const SizedBox(height: 6),
         Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87)), // ขยายฟอนต์นิดหน่อย
       ],
+    );
+  }
+}
+
+// การ์ดสินค้า Flash Sale - แสดงแค่รูป + ราคา (ไม่มีชื่อสินค้า)
+class _FlashSaleCard extends StatelessWidget {
+  final Product product;
+
+  const _FlashSaleCard({required this.product});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 150, // กำหนดความกว้างคงที่ให้การ์ด Flash Sale
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min, // ให้สูงพอดีเนื้อหา ไม่ยืดเกิน
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // รูปสินค้า
+          SizedBox(
+            height: 140,
+            width: double.infinity,
+            child: product.imageUrl.isNotEmpty
+                ? Image.network(product.imageUrl, fit: BoxFit.cover)
+                : Container(color: Colors.grey[200]),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ราคาลดแล้ว - ใช้สัญลักษณ์ ฿ แทนคำว่า "บาท" + ทศนิยม 2 ตำแหน่ง
+                Text(
+                  '฿${product.price.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    color: Color(0xFF00C896),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+                if (product.oldPrice != null)
+                  Text(
+                    '฿${product.oldPrice!.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      color: Colors.grey[400],
+                      fontSize: 12,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
